@@ -32,16 +32,17 @@
    npm stage approve <id>
    ```
 
+## 版本现状
+
+- npm 最新：`0.1.0`（`@cmach_socket/opencode-token-to-task`），2026-12-15 手动首发，GPL-3.0-only。
+- Trusted Publisher 已配置：GitHub Actions，仓库 `cmachsocket/opencode-token-to-task`，工作流 `release.yml`，
+  只允许 `npm stage publish`（id `8cb97806-d53c-4851-aa05-bbca7bbe3957`）。之后的版本推 `v*` tag 即可由 CI 暂存。
+- GitHub Release：`v0.1.0` 已创建。
+
 ## 首次发布
 
-npm 的 trusted publishing 要求包已经存在于 registry，新包第一次发布必须在有权限的机器上用有效 token 手动推一次：
-
-```sh
-npm publish --access public
-```
-
-之后在本仓库（`cmachsocket/opencode-token-to-task`）的 npm 包设置里添加 Trusted Publisher：
-GitHub Actions，工作流 `release.yml`，Allowed actions 勾 `npm stage publish`（不要勾 `npm publish`）。
+新包已由维护者在有权限的机器上用 `npm login --auth-type=web` + `npm publish --access public` 完成首发；
+trusted publishing 要求包已存在于 registry，所以这一步不能省。
 
 ## 失败与回滚
 

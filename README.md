@@ -6,7 +6,16 @@
 
 ## 安装
 
-把仓库放进 OpenCode 的插件目录后，在 `opencode.json` 里加载：
+已发布到 npm：`@cmach_socket/opencode-token-to-task`。在 `opencode.json` 里加载：
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": ["@cmach_socket/opencode-token-to-task"]
+}
+```
+
+也可以直接用本地目录：
 
 ```json
 {
