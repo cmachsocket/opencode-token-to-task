@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0
+## [0.1.0] - 2026-12-15
 
 - 监控 MiniMax 5 小时限额，额度还剩 `triggerRemainingHours` 时在指定目录自动续跑任务。
 - 额度还剩 `stopRemainingMinutes` / `stopRemainingPercent` 时停掉正在跑的任务，额度用尽后不再触发新的续跑。

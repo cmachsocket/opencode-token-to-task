@@ -1,0 +1,51 @@
+# NOTICE
+
+本项目自身采用 [CC-BY-NC-SA-4.0](LICENSE) 许可。
+下列第三方依赖按各自的 MIT 许可分发，完整许可文本随依赖一起提供
+（`node_modules/<包名>/LICENSE`）；`@opencode/plugin` 未附带许可文件，
+它的 `package.json` 标注为 MIT，许可全文见下方。
+
+| 依赖 | 许可 | 版权声明 |
+| --- | --- | --- |
+| @bybrave/proper-lockfile2 | MIT | Copyright (c) 2018 Made With MOXY Lda \<hello@moxy.studio\> (original proper-lockfile) |
+| @opencode/plugin | MIT | MIT License，<https://github.com/anomalyco/opencode> |
+| winston | MIT | Copyright (c) 2010 Charlie Robbins |
+| winston-daily-rotate-file | MIT | Copyright (c) 2015-2024 winstonjs |
+| zod | MIT | Copyright (c) 2025 Colin McDonnell |
+
+`@opentui/core`、`@opentui/solid` 与 `solid-js` 是 TUI 部分的 peer 依赖，由 OpenCode 运行时提供，不随包分发。
+
+## 数据流与第三方处理
+
+| 数据 | 交给谁 | 什么时候 |
+| --- | --- | --- |
+| API Key（`Authorization: Bearer`） | 你配置的 MiniMax 额度接口（默认 `https://www.minimaxi.com`） | 每次轮询额度时 |
+| 续跑提示词与工作目录 | 你配置的模型供应商 API | 续跑任务开会话时 |
+
+留在本机的数据：
+
+- 配置：`~/.config/opencode/token-to-task/config.json`
+- 日志：`$XDG_STATE_HOME/opencode-token-to-task/logs`（未设置时 `~/.local/state/...`）
+- 插件状态：OpenCode 插件存储（`token-to-task/*` 键）
+
+凭证只在本机使用，不写入日志、不随配置文件进入模型上下文。
+
+## MIT License
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

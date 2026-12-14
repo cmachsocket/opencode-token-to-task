@@ -30,7 +30,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "ci": "bun run typecheck && bun run lint && bun run test && bun run format:check"
+    "ci": "bun run typecheck && bun run lint && bun run test && bun run format:check",
+    "release:check": "bun scripts/release-check.ts"
   },
   "keywords": [
     "opencode",
@@ -64,5 +65,13 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
     "vitest": "5.1.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cmachsocket/opencode-token-to-task.git"
+  },
+  "homepage": "https://github.com/cmachsocket/opencode-token-to-task#readme",
+  "bugs": {
+    "url": "https://github.com/cmachsocket/opencode-token-to-task/issues"
   }
 }

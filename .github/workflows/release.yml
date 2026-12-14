@@ -1,0 +1,93 @@
+name: Release
+
+on:
+  push:
+    # 只认 v 开头的 tag，例如 v0.1.0
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: 发布门禁
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # release:check 会看工作区状态，取完整历史便于排查
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      - name: 安装依赖（冻结锁文件）
+        run: bun install --frozen-lockfile
+
+      - name: 类型检查
+        run: bun run typecheck
+
+      - name: Lint
+        run: bun run lint
+
+      - name: 格式检查
+        run: bun run format:check
+
+      - name: 测试
+        run: bun run test
+
+      - name: 发布检查（tag 与版本 / CHANGELOG / 许可证 / NOTICE）
+        run: bun scripts/release-check.ts --tag "$GITHUB_REF_NAME"
+
+  publish:
+    name: 暂存到 npm 并创建 GitHub Release
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      # gh release create 需要写仓库；--provenance 需要 id-token
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+
+      # --provenance 是 npm 的能力，用 npm 发布而不是 bun publish
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      # stage publish 需要 npm >= 11.15.0；Node 22 自带的是 10.x。
+      # 固定小版本，避免 latest 漂移把发布行为改掉。
+      - name: 升级 npm
+        run: npm install -g npm@11.15.0
+
+      - name: 安装依赖（冻结锁文件）
+        run: bun install --frozen-lockfile
+
+      # trusted publisher 只允许 stage publish：这里只把包放进暂存区，
+      # 维护者用 2FA 执行 npm stage approve 之后版本才真正可安装。
+      - name: 暂存到 npm（OIDC trusted publishing，无需 token）
+        run: npm stage publish --provenance --access public
+
+      # 写到 RUNNER_TEMP：在仓库里重定向会先建出未跟踪文件，触发 release-check 的脏工作区判定
+      - name: 从 CHANGELOG 取 Release 正文
+        run: |
+          bun scripts/release-check.ts --tag "$GITHUB_REF_NAME" --notes > "$RUNNER_TEMP/notes.md"
+          printf '\n> npm 包已由 CI 暂存，需维护者在 npm 侧 2FA 批准后才可安装。\n' >> "$RUNNER_TEMP/notes.md"
+
+      - name: 创建 GitHub Release
+        run: >-
+          gh release create "$GITHUB_REF_NAME"
+          --title "$GITHUB_REF_NAME"
+          --notes-file "$RUNNER_TEMP/notes.md"
+          --verify-tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
