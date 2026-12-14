@@ -1,0 +1,19 @@
+{
+  "enabled": false,
+  "apiKey": "your-minimax-api-key",
+  "apiBaseUrl": "https://www.minimaxi.com",
+  "modelName": "general",
+  "intervalSeconds": 60,
+  "triggerRemainingHours": 2,
+  "stopRemainingMinutes": 5,
+  "stopRemainingPercent": 0,
+  "directory": "/home/cmach_socket/projects/opengoat",
+  "agent": "",
+  "model": {
+    "providerID": "minimax-cn",
+    "id": "MiniMax-M3.1-Flash"
+  },
+  "title": "证明任务续跑",
+  "requestTimeoutMs": 15000,
+  "logLevel": "info"
+}
