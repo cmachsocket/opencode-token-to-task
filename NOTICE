@@ -1,6 +1,6 @@
 # NOTICE
 
-本项目自身采用 [CC-BY-NC-SA-4.0](LICENSE) 许可。
+本项目自身采用 GPL-3.0-only 许可（GNU General Public License v3.0，见 [LICENSE](LICENSE)）。
 下列第三方依赖按各自的 MIT 许可分发，完整许可文本随依赖一起提供
 （`node_modules/<包名>/LICENSE`）；`@opencode/plugin` 未附带许可文件，
 它的 `package.json` 标注为 MIT，许可全文见下方。

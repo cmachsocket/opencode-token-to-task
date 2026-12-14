@@ -31,7 +31,7 @@ export interface ReleaseReport {
 
 /** SPDX 标识 → LICENSE 文件里必须出现的文字。 */
 const LICENSE_MARKERS: Record<string, string[]> = {
-  "CC-BY-NC-SA-4.0": ["CC BY-NC-SA 4.0", "Attribution-NonCommercial-ShareAlike 4.0 International"],
+  "GPL-3.0-only": ["GNU GENERAL PUBLIC LICENSE", "Version 3, 29 June 2007"],
 }
 
 /** 语义化版本号，允许 `-pre` / `+build` 后缀。 */
@@ -94,8 +94,8 @@ export function checkRelease(input: ReleaseInput): ReleaseReport {
   const spdx = pkg.license
   if (!spdx) {
     issues.push("package.json 缺少 license 字段")
-  } else if (spdx !== "CC-BY-NC-SA-4.0") {
-    issues.push(`package.json 的 license 不是本项目使用的 CC-BY-NC-SA-4.0：${spdx}`)
+  } else if (spdx !== "GPL-3.0-only") {
+    issues.push(`package.json 的 license 不是本项目使用的 GPL-3.0-only：${spdx}`)
   } else {
     for (const marker of LICENSE_MARKERS[spdx] ?? []) {
       if (!license.includes(marker)) {
