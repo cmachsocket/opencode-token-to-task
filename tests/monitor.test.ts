@@ -207,6 +207,76 @@ describe("TokenTaskMonitor", () => {
     await h.monitor.stop()
   })
 
+  it("任务提前结束后自动开下一个", async () => {
+    vi.useFakeTimers()
+    const h = harness()
+    h.setQuota(snapshot({ remainingMs: 90 * 60_000, remainingPercent: 25 }))
+    await h.monitor.start()
+    expect(h.sessions.created).toHaveLength(1)
+
+    h.sessions.finish("ses_1")
+    await tick()
+
+    expect(h.sessions.created).toHaveLength(2)
+    expect(h.sessions.prompts).toHaveLength(2)
+    const status = await h.monitor.status()
+    expect(status.activeSessionID).toBe("ses_2")
+    await h.monitor.stop()
+  })
+
+  it("任务还在跑时不会重复开新任务", async () => {
+    vi.useFakeTimers()
+    const h = harness()
+    h.setQuota(snapshot({ remainingMs: 90 * 60_000, remainingPercent: 25 }))
+    await h.monitor.start()
+    expect(h.sessions.created).toHaveLength(1)
+
+    await tick()
+
+    expect(h.sessions.created).toHaveLength(1)
+    await h.monitor.stop()
+  })
+
+  it("任务结束时额度已经到停手阈值，不再开下一个", async () => {
+    vi.useFakeTimers()
+    const h = harness({
+      config: {
+        ...defaultConfig(),
+        enabled: true,
+        intervalSeconds: 60,
+        triggerRemainingHours: 2,
+        stopRemainingMinutes: 5,
+        stopRemainingPercent: 30,
+      },
+    })
+    h.setQuota(snapshot({ remainingMs: 90 * 60_000, remainingPercent: 25 }))
+    await h.monitor.start()
+    expect(h.sessions.created).toHaveLength(1)
+
+    h.sessions.finish("ses_1")
+    await tick()
+
+    expect(h.sessions.created).toHaveLength(1)
+    const status = await h.monitor.status()
+    expect(status.activeSessionID).toBeNull()
+    await h.monitor.stop()
+  })
+
+  it("关掉开关后任务结束也不会开下一个", async () => {
+    vi.useFakeTimers()
+    const h = harness()
+    h.setQuota(snapshot({ remainingMs: 90 * 60_000, remainingPercent: 25 }))
+    await h.monitor.start()
+    expect(h.sessions.created).toHaveLength(1)
+
+    await h.monitor.setEnabled(false)
+    h.sessions.finish("ses_1")
+    await tick()
+
+    expect(h.sessions.created).toHaveLength(1)
+    await h.monitor.stop()
+  })
+
   it("额度查询失败时记下错误，不影响监控", async () => {
     vi.useFakeTimers()
     const h = harness({

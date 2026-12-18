@@ -6,6 +6,7 @@ import type { Logger } from "./logger"
 import type { QuotaSnapshot } from "./minimax"
 import type { RunResult, StatusReport } from "./status"
 import {
+  clearActiveSession,
   readEnabled,
   readLastWindow,
   readSharedStatus,
@@ -251,9 +252,59 @@ export class TokenTaskMonitor {
       if (!enabled) await this.stopRunningTask("自动续跑已关闭")
     }
     if (!this.owner || !this.enabled) return
+    await this.maybeContinue()
     const elapsed = this.now() - this.lastQuotaCheckAt
     if (elapsed < this.options.config.intervalSeconds * 1000) return
     await this.checkQuota()
+  }
+
+  /** 正在跑的任务结束后，趁额度还没用完再开下一个。 */
+  private async maybeContinue(): Promise<void> {
+    const active = await loadActiveTask(this.deps)
+    if (!active) {
+      this.activeSessionID = null
+      return
+    }
+    let state
+    try {
+      state = await this.options.sessions.get({ sessionID: active.sessionID })
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      this.options.logger.warn("读取任务状态失败", { sessionID: active.sessionID, error: message })
+      return
+    }
+    if (state && (state.running || !state.completed)) return
+
+    await clearActiveSession(this.options.storage)
+    this.activeSessionID = null
+    this.options.logger.info("续跑任务已结束，准备开下一个", { sessionID: active.sessionID })
+
+    const snapshot = this.snapshot
+    if (!snapshot) {
+      await this.publishStatus()
+      return
+    }
+    const elapsed = Math.max(0, this.now() - snapshot.fetchedAt)
+    const remainingMs = Math.max(0, snapshot.remainingMs - elapsed)
+    const decision = evaluateStop({
+      remainingMs,
+      remainingPercent: snapshot.remainingPercent,
+      thresholdMs: this.options.config.stopRemainingMinutes * 60_000,
+      percentThreshold: this.options.config.stopRemainingPercent,
+    })
+    if (decision.stop) {
+      this.options.logger.info("任务已结束，额度不足，不再开下一个", { reason: decision.reason })
+      await this.publishStatus()
+      return
+    }
+    try {
+      await this.startTask(snapshot.windowEnd, remainingMs, true)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      this.lastError = message
+      this.options.logger.error("续跑任务启动失败", { error: message })
+      await this.publishStatus()
+    }
   }
 
   /** 拿到锁的实例才是监控持有者。 */

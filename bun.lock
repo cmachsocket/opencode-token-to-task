@@ -23,6 +23,11 @@
         "typescript-eslint": "8.74.0",
         "vitest": "5.1.2",
       },
+      "peerDependencies": {
+        "@opentui/core": ">=0.8.0",
+        "@opentui/solid": ">=0.8.0",
+        "solid-js": ">=1.9.0",
+      },
     },
   },
   "packages": {

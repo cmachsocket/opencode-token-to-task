@@ -1,7 +1,7 @@
 import type { ModelRef } from "../src/config"
 import type { Logger } from "../src/logger"
 import type { JsonValue, StorageAdapter } from "../src/state"
-import type { SessionAdapter, SessionSummary } from "../src/task"
+import type { SessionAdapter, SessionOutcome, SessionState, SessionSummary } from "../src/task"
 
 /** 记录日志的假日志器。 */
 export class FakeLogger implements Logger {
@@ -67,6 +67,7 @@ export class FakeSessions implements SessionAdapter {
   readonly interrupted: string[] = []
   readonly listed: { directory: string; limit: number }[] = []
   private readonly sessions: SessionSummary[] = []
+  private readonly states = new Map<string, SessionState>()
   private counter = 0
 
   async create(input: {
@@ -86,6 +87,7 @@ export class FakeSessions implements SessionAdapter {
       metadata: input.metadata,
     })
     this.sessions.unshift({ id, title: input.title, metadata: input.metadata })
+    this.states.set(id, { running: true, completed: false })
     return { id }
   }
 
@@ -100,6 +102,15 @@ export class FakeSessions implements SessionAdapter {
 
   async interrupt(input: { sessionID: string }): Promise<void> {
     this.interrupted.push(input.sessionID)
+  }
+
+  async get(input: { sessionID: string }): Promise<SessionState | null> {
+    return this.states.get(input.sessionID) ?? null
+  }
+
+  /** 把某个会话标成已经跑完。 */
+  finish(sessionID: string, outcome: SessionOutcome = "succeeded"): void {
+    this.states.set(sessionID, { running: false, completed: true, outcome })
   }
 }
 

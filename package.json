@@ -1,6 +1,6 @@
 {
   "name": "@cmach_socket/opencode-token-to-task",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OpenCode V2 plugin that watches the MiniMax 5-hour token quota and resumes a proof task when the quota is about to reset.",
   "type": "module",
   "main": "./src/index.ts",

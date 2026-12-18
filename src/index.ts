@@ -46,6 +46,45 @@ function instanceID(): string {
   return `${process.pid}-${Math.random().toString(36).slice(2, 8)}`
 }
 
+/**
+ * 把会话时间字段转换成毫秒时间戳。
+ *
+ * 服务端返回的时间可能是毫秒数、日期对象、带 `epochMillis` 的结构或 ISO 字符串。
+ */
+function timeMs(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) return value
+  if (value instanceof Date) return value.getTime()
+  if (typeof value === "string") {
+    const parsed = Date.parse(value)
+    return Number.isNaN(parsed) ? undefined : parsed
+  }
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>
+    if (typeof record.epochMillis === "number") return record.epochMillis
+    if (typeof record.millis === "number") return record.millis
+  }
+  return undefined
+}
+
+/** 从会话信息里判断当前是不是正在执行。 */
+function sessionState(session: { outcome?: string; time?: { busy?: unknown; idle?: unknown } }): {
+  running: boolean
+  completed: boolean
+  outcome?: "succeeded" | "failed" | "interrupted"
+} {
+  const busy = timeMs(session.time?.busy)
+  const idle = timeMs(session.time?.idle)
+  const outcome =
+    session.outcome === "succeeded" ||
+    session.outcome === "failed" ||
+    session.outcome === "interrupted"
+      ? session.outcome
+      : undefined
+  const running = busy !== undefined && (idle === undefined || busy > idle)
+  const completed = outcome !== undefined || idle !== undefined
+  return { running, completed, ...(outcome ? { outcome } : {}) }
+}
+
 export default Plugin.define({
   id: PLUGIN_NAME,
   async setup(ctx) {
@@ -97,6 +136,15 @@ export default Plugin.define({
       },
       interrupt: async (input) => {
         await ctx.session.interrupt({ sessionID: input.sessionID })
+      },
+      get: async (input) => {
+        try {
+          const session = await ctx.session.get({ sessionID: input.sessionID })
+          return sessionState(session)
+        } catch (error) {
+          if (error instanceof Error && error.name === "Session.NotFoundError") return null
+          throw error
+        }
       },
     }
 

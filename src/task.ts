@@ -13,6 +13,19 @@ export interface SessionSummary {
   metadata?: Record<string, unknown>
 }
 
+/** 会话最近一次执行的结果。 */
+export type SessionOutcome = "succeeded" | "failed" | "interrupted"
+
+/** 会话的当前状态。 */
+export interface SessionState {
+  /** 是否正在执行。 */
+  running: boolean
+  /** 是否至少完成过一轮（有过执行结果或空闲时间）。 */
+  completed: boolean
+  /** 最近一次执行的结果。 */
+  outcome?: SessionOutcome
+}
+
 /** opencode 会话能力的最小接口。 */
 export interface SessionAdapter {
   /** 新建一个会话。 */
@@ -29,6 +42,8 @@ export interface SessionAdapter {
   list(input: { directory: string; limit: number }): Promise<SessionSummary[]>
   /** 停掉一个正在跑的会话。 */
   interrupt(input: { sessionID: string }): Promise<void>
+  /** 读取会话状态；会话不存在时返回 null。 */
+  get(input: { sessionID: string }): Promise<SessionState | null>
 }
 
 /** 写进会话元数据里的标记，插件靠它认出自己开的会话。 */
