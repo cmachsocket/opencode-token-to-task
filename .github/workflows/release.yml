@@ -75,7 +75,7 @@ jobs:
       # trusted publisher 只允许 stage publish：这里只把包放进暂存区，
       # 维护者用 2FA 执行 npm stage approve 之后版本才真正可安装。
       - name: 暂存到 npm（OIDC trusted publishing，无需 token）
-        run: npm stage publish --provenance --access public
+        run: npm stage publish --provenance --access public --loglevel verbose
 
       # 写到 RUNNER_TEMP：在仓库里重定向会先建出未跟踪文件，触发 release-check 的脏工作区判定
       - name: 从 CHANGELOG 取 Release 正文
