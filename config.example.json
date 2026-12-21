@@ -1,19 +1,31 @@
 {
   "enabled": false,
-  "apiKey": "your-minimax-api-key",
-  "apiBaseUrl": "https://www.minimaxi.com",
-  "modelName": "general",
-  "intervalSeconds": 60,
-  "triggerRemainingHours": 2,
-  "stopRemainingMinutes": 5,
-  "stopRemainingPercent": 0,
-  "directory": "/home/cmach_socket/projects/opengoat",
-  "agent": "",
-  "model": {
-    "providerID": "minimax-cn",
-    "id": "MiniMax-M3.1-Flash"
-  },
-  "title": "证明任务续跑",
-  "requestTimeoutMs": 15000,
-  "logLevel": "info"
+  "logLevel": "info",
+  "providers": [
+    {
+      "type": "minimax",
+      "id": "minimax",
+      "enabled": true,
+      "task": {
+        "directory": "/home/cmach_socket/projects/opengoat",
+        "prompt": "继续完成本目录下的证明任务：先盘点 prove/ 目录里已有的进度，以及 ~/.opengoat/tasks 下还没有完成的任务；挑一条还没做完的继续推进，每完成一条就把结论写回对应目录，再挑下一条；直到本轮时间用完，或所有任务都已完成。",
+        "title": "证明任务续跑",
+        "agent": "",
+        "model": {
+          "providerID": "minimax-cn",
+          "id": "MiniMax-M3.1-Flash"
+        }
+      },
+      "options": {
+        "apiKey": "your-minimax-api-key",
+        "apiBaseUrl": "https://www.minimaxi.com",
+        "modelName": "general",
+        "intervalSeconds": 60,
+        "triggerRemainingHours": 2,
+        "stopRemainingMinutes": 5,
+        "stopRemainingPercent": 0,
+        "requestTimeoutMs": 15000
+      }
+    }
+  ]
 }

@@ -1,8 +1,10 @@
 # opencode-token-to-task
 
-监控 MiniMax 的 5 小时限额。额度快用完时自动在指定目录里开一个会话，把没做完的事续跑下去；额度用完（或快到停手阈值）时把正在跑的任务停掉，避免和切换模型的插件抢同一份额度。
+可扩展的额度监控与续跑插件。核心只负责通用能力（选主锁、调度、任务会话控制、状态、RPC、TUI），具体 provider 是一个独立脚本模块，自己决定触发时机（阈值、轮询、窗口）和触发机制（开会话、停任务、续开等）。
 
-功能可以在 TUI 里一条命令开关。
+内置的 MiniMax provider 保留原有行为：5 小时限额还剩 `triggerRemainingHours` 时在指定目录自动续跑任务，任务提前结束会接着开下一个；额度快用完时停掉正在跑的任务，避免和切换模型的插件抢额度。
+
+功能可以在 TUI 里一条命令开关，也可按 provider 单独开关。
 
 ## 安装
 
@@ -24,8 +26,6 @@
 }
 ```
 
-插件需要 MiniMax 开放平台的 API Key 才能查额度，配置见下面。
-
 ## 配置
 
 配置文件默认在 `~/.config/opencode/token-to-task/config.json`，也可以在 `opencode.json` 里用插件选项覆盖：
@@ -37,61 +37,109 @@
     {
       "package": "/home/cmach_socket/projects/opencode-token-to-task",
       "options": {
-        "apiKey": "your-minimax-api-key",
-        "directory": "/home/cmach_socket/projects/opengoat"
+        "enabled": true,
+        "providers": [
+          {
+            "type": "minimax",
+            "task": {
+              "directory": "/home/cmach_socket/projects/opengoat",
+              "prompt": "继续完成本目录下的证明任务"
+            },
+            "options": { "apiKey": "your-minimax-api-key" }
+          }
+        ]
       }
     }
   ]
 }
 ```
 
-优先级：默认值 < 配置文件 < 插件选项。写错的键只会被忽略并记一条警告日志。
+完整示例见 `config.example.json`。优先级：默认值 < 配置文件 < 插件选项；`providers` 按整层替换，其余字段逐项覆盖。写错的键只会被忽略并记一条警告日志。
 
-| 键                      | 默认值                     | 说明                                             |
-| ----------------------- | -------------------------- | ------------------------------------------------ |
-| `enabled`               | `false`                    | 初始开关状态，只在插件存储里还没有记录时生效     |
-| `apiKey`                | `""`                       | MiniMax 开放平台 API Key                         |
-| `apiBaseUrl`            | `https://www.minimaxi.com` | 额度查询基地址                                   |
-| `modelName`             | `general`                  | 额度条目名，`general` 表示汇总的大模型额度       |
-| `intervalSeconds`       | `60`                       | 轮询间隔（秒）                                   |
-| `triggerRemainingHours` | `2`                        | 额度还剩多少小时时开始续跑                       |
-| `stopRemainingMinutes`  | `5`                        | 额度还剩多少分钟时停掉正在跑的任务               |
-| `stopRemainingPercent`  | `0`                        | 额度百分比剩多少时停掉正在跑的任务               |
-| `directory`             | `""`                       | 续跑任务的工作目录，空表示用当前 opencode 的目录 |
-| `prompt`                | 见 `src/config.ts`         | 续跑时发给模型的提示词                           |
-| `agent`                 | `""`                       | 续跑任务使用的 agent，空表示用默认的             |
-| `model`                 | 不填                       | 续跑任务使用的模型，不填表示用默认的             |
-| `title`                 | `证明任务续跑`             | 续跑任务的会话标题                               |
-| `requestTimeoutMs`      | `15000`                    | 额度查询超时（毫秒）                             |
-| `logLevel`              | `info`                     | 日志级别：`debug`、`info`、`warn`、`error`       |
+顶层字段：
+
+| 键          | 默认值  | 说明                                                    |
+| ----------- | ------- | ------------------------------------------------------- |
+| `enabled`   | `false` | 总开关初始状态，只在插件存储里还没有记录时生效          |
+| `logLevel`  | `info`  | 日志级别：`debug`、`info`、`warn`、`error`              |
+| `providers` | `[]`    | provider 实例列表，同类 provider 可配多个不同 `id` 实例 |
+
+每个 provider 实例：
+
+| 键        | 说明                                                                                      |
+| --------- | ----------------------------------------------------------------------------------------- |
+| `type`    | provider 类型；使用外部模块时的默认类型名                                                 |
+| `id`      | 实例 ID，默认等于 `type`，同一插件配置内唯一                                              |
+| `enabled` | 该实例是否开启，默认 `true`                                                               |
+| `module`  | 可选：外部 provider 模块路径（支持 `~`，相对路径相对于配置文件所在目录）                  |
+| `task`    | 通用任务描述：`directory`、`prompt`（必填）、`title`（默认 `自动续跑`）、`agent`、`model` |
+| `options` | provider 自己的选项，由 provider 的 schema 校验，非法值回退默认                           |
+
+MiniMax provider 的 `options`：
+
+| 键                      | 默认值                     | 说明                                       |
+| ----------------------- | -------------------------- | ------------------------------------------ |
+| `apiKey`                | `""`                       | MiniMax 开放平台 API Key                   |
+| `apiBaseUrl`            | `https://www.minimaxi.com` | 额度查询基地址                             |
+| `modelName`             | `general`                  | 额度条目名，`general` 表示汇总的大模型额度 |
+| `intervalSeconds`       | `60`                       | 轮询间隔（秒）                             |
+| `triggerRemainingHours` | `2`                        | 额度还剩多少小时时开始续跑                 |
+| `stopRemainingMinutes`  | `5`                        | 额度还剩多少分钟时停掉正在跑的任务         |
+| `stopRemainingPercent`  | `0`                        | 额度百分比剩多少时停掉正在跑的任务         |
+| `requestTimeoutMs`      | `15000`                    | 额度查询超时（毫秒）                       |
+
+旧版扁平配置（顶层直接写 `apiKey`、`directory`、`triggerRemainingHours` 等）会自动迁移为一个 `minimax` provider，原有行为不变。
 
 ## TUI 命令
 
 ```
-/token-task            查看状态
-/token-task panel      打开状态面板
-/token-task enable     打开自动续跑
-/token-task disable    关闭自动续跑（会停掉正在跑的任务）
-/token-task run        立刻手动续跑一次
-/token-task stop       停掉正在跑的续跑任务
+/token-task [status]              查看状态
+/token-task panel                 打开状态面板
+/token-task enable [provider]     打开自动续跑（可只开某个 provider）
+/token-task disable [provider]    关闭自动续跑（会停掉正在跑的任务）
+/token-task run [provider]        立刻手动续跑一次
+/token-task stop [provider]       停掉正在跑的续跑任务
+/token-task help                  显示帮助
 ```
 
-开关状态存在插件存储里，机器上所有 OpenCode 实例共享。
+只配置了一个 provider 时 `provider` 可省略；多个 provider 时需指定实例 `id`（找不到时按 `type` 匹配）。开关状态存在插件存储里，机器上所有 OpenCode 实例共享。
 
-## TUI 界面
+TUI 界面（`./tui` 导出的 Solid JSX 组件，使用 OpenTUI 渲染，依赖由 OpenCode 运行时提供）：
 
-插件也是 TUI 插件（`./tui` 导出的 Solid JSX 组件，使用 OpenTUI 渲染，依赖由 OpenCode 运行时提供）：
+- 会话侧边面板 `token-task.status`：按 provider 渲染开关、状态摘要、正在跑的任务、上次停手原因和错误。
+- 首页底部状态角标：总开关与最需要关注的 provider 摘要。
 
-- 会话侧边面板 `token-task.status`：显示开关、监控状态、额度剩余、正在跑的任务、上次停手原因和阈值，随 `/token-task panel` 打开。
-- 首页底部状态角标：`额度续跑 开 · 剩2h30m 60%`，一眼看到开关与额度。
+## 编写自己的 provider
+
+从包导出 `./provider` 获取 `defineProvider` 与类型：
+
+```ts
+import { defineProvider } from "@cmach_socket/opencode-token-to-task/provider"
+
+export default defineProvider<{ everyMinutes: number }>({
+  id: "clock",
+  title: "定时任务",
+  optionsSchema, // zod schema，带默认值
+  create(ctx) {
+    let last = 0
+    return {
+      tick() {
+        // 自己决定何时拉数据、何时触发，调用 ctx.tasks.start/stop 执行
+        // 展示信息通过 ctx.setStatus({ level, summary, detail }) 上报
+      },
+    }
+  },
+})
+```
+
+把模块路径填进配置项的 `module` 字段即可加载；模块默认导出 `defineProvider` 的结果或同形状的普通对象。加载失败只告警并跳过该 provider，不影响插件启动。详细契约见 `docs/architecture.md`。
 
 ## 工作方式
 
-- 插件在每个项目里都会被加载，所以用一把机器级文件锁选主：同一时刻只有一个实例查额度、只触发一次任务。
-- 额度降到 `triggerRemainingHours` 以内时，在 `directory` 里新建一个会话并发一次提示词，会话元数据里记下所属的额度窗口。
-- 同一个额度窗口只续跑一次；换窗口后会再触发。
-- 正在跑的续跑任务结束后，会趁着额度还够、开关还开着再开下一个任务；额度到了停手阈值就不再新开。
-- 额度降到 `stopRemainingMinutes` / `stopRemainingPercent` 以内时，中断正在跑的会话；额度百分比为 0 表示额度用尽。
+- 插件在每个项目里都会被加载，所以用一把机器级文件锁选主：同一时刻只有一个实例运行所有 provider。
+- 核心按基础 tick（3 秒）调度到期的 provider，由 provider 自己决定轮询节奏、触发阈值与去重键；核心不包含任何 MiniMax 字段。
+- MiniMax provider：额度降到 `triggerRemainingHours` 以内时，在 `task.directory` 里新建会话并发提示词，按额度窗口去重；任务提前结束后，额度仍够就再开下一个。
+- 额度降到 `stopRemainingMinutes` / `stopRemainingPercent` 以内时中断正在跑的会话；额度百分比为 0 表示额度用尽。
 - 关掉开关同样会中断正在跑的会话。插件热重载不会打断任务。
 
 ## 日志

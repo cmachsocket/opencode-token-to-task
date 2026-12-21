@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0] - 2026-12-21
+
+- 重构为 provider 无关架构：核心（锁/调度/任务控制/状态/RPC/TUI）与 provider 模块解耦，触发时机与触发机制下放到 provider。
+- 配置改为 `providers` 列表，每个实例可配置 `task` 与自己的 `options`；支持通过 `module` 加载外部 provider 脚本模块。
+- MiniMax 逻辑迁入 `src/providers/minimax/`，原有触发/停止/续开行为与旧版扁平配置自动迁移保持兼容。
+- TUI 命令支持可选的 `[provider]` 参数；面板与底栏角标改为通用多 provider 渲染。
+
 ## [0.2.0] - 2026-12-19
 
 - 正在跑的续跑任务提前结束后，自动在额度窗口内开下一个任务；额度不足或开关关闭时不再新开。

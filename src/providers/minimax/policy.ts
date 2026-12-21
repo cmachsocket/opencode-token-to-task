@@ -1,4 +1,4 @@
-import { formatDuration } from "./format"
+import { formatDuration } from "../../format"
 
 /** 触发判定的输入。 */
 export interface TriggerInput {
@@ -18,25 +18,15 @@ export interface TriggerInput {
 
 /** 触发判定的结果。 */
 export interface TriggerDecision {
-  /** 是否应该续跑。 */
   trigger: boolean
-  /** 判定理由，用于日志与状态展示。 */
   reason: string
 }
 
 /**
  * 判断是否到了续跑的时机。
  *
- * 五个条件同时成立才触发：
- *
- * 1. 额度还有剩余（窗口没结束）；
- * 2. 额度没有被用尽（百分比不是 0）；
- * 3. 剩余量已经降到阈值以下；
- * 4. 额度还没到停手阈值（快用完了就不再开新任务）；
- * 5. 本轮窗口还没触发过。
- *
- * @param input 判定输入。
- * @returns 判定结果。
+ * 五个条件同时成立才触发：窗口没结束、额度没用尽、剩余量降到阈值以下、
+ * 还没到停手阈值、本轮窗口还没触发过。
  */
 export function evaluateTrigger(input: TriggerInput): TriggerDecision {
   if (!Number.isFinite(input.remainingMs) || input.remainingMs <= 0) {
@@ -67,4 +57,39 @@ export function evaluateTrigger(input: TriggerInput): TriggerDecision {
     trigger: true,
     reason: `额度还剩 ${formatDuration(input.remainingMs)}，达到触发阈值`,
   }
+}
+
+/** 停止判定的输入。 */
+export interface StopInput {
+  remainingMs: number
+  remainingPercent: number | null
+  thresholdMs: number
+  percentThreshold: number
+}
+
+/** 停止判定的结果。 */
+export interface StopDecision {
+  stop: boolean
+  reason: string
+}
+
+/**
+ * 判断是不是该把正在跑的任务停掉。
+ *
+ * 窗口结束、百分比掉到阈值以下、剩余时间降到阈值以下，满足任意一个就停。
+ */
+export function evaluateStop(input: StopInput): StopDecision {
+  if (!Number.isFinite(input.remainingMs)) {
+    return { stop: false, reason: "额度数据无效，保持任务运行" }
+  }
+  if (input.remainingMs <= 0) {
+    return { stop: true, reason: "额度窗口已经结束" }
+  }
+  if (input.remainingPercent !== null && input.remainingPercent <= input.percentThreshold) {
+    return { stop: true, reason: `额度只剩 ${input.remainingPercent}%，已经到停手阈值` }
+  }
+  if (input.remainingMs <= input.thresholdMs) {
+    return { stop: true, reason: `额度还剩 ${formatDuration(input.remainingMs)}，即将耗尽` }
+  }
+  return { stop: false, reason: `额度还剩 ${formatDuration(input.remainingMs)}，任务继续跑` }
 }

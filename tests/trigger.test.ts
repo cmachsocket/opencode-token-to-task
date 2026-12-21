@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { evaluateTrigger } from "../src/trigger"
+import { evaluateTrigger } from "../src/providers/minimax/policy"
 
 const WINDOW_END = 1_700_018_000_000
 

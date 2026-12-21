@@ -1,7 +1,7 @@
 import type { ResolvedTheme } from "@opencode/theme/tui"
 import { createSignal, For, onCleanup, Show } from "solid-js"
-import { formatClock, formatDuration } from "./format"
-import type { StatusReport } from "./status"
+import type { ProviderStatus, StatusReport } from "./core/status"
+import type { ProviderLevel } from "./core/types"
 
 /** 面板用到的状态查询接口。 */
 export interface StatusSource {
@@ -48,23 +48,48 @@ function createStatus(source: StatusSource, intervalMs: number) {
   return { status, error, refresh }
 }
 
-/** 把额度百分比写成文字。 */
-function percentText(percent: number | null): string {
-  return percent === null ? "未知" : `${percent}%`
-}
-
-/** 额度剩余时间短到该停手了。 */
-function urgent(status: StatusReport): boolean {
-  const quota = status.quota
-  if (!quota) return false
-  if (quota.remainingPercent !== null && quota.remainingPercent <= status.stopRemainingPercent) {
-    return true
-  }
-  return quota.remainingMs > 0 && quota.remainingMs <= status.stopRemainingMinutes * 60_000
-}
-
-/** 主题里的颜色类型。 */
 type ThemeColor = ResolvedTheme["text"]["base"]
+
+function levelColor(theme: ResolvedTheme, level: ProviderLevel): ThemeColor {
+  switch (level) {
+    case "error":
+      return theme.text.feedback.error.base
+    case "warning":
+      return theme.text.feedback.warning.base
+    case "ok":
+      return theme.text.feedback.success.base
+    case "info":
+      return theme.text.feedback.info.base
+    default:
+      return theme.text.muted
+  }
+}
+
+function levelSeverity(level: ProviderLevel): number {
+  switch (level) {
+    case "error":
+      return 4
+    case "warning":
+      return 3
+    case "ok":
+      return 2
+    case "info":
+      return 1
+    default:
+      return 0
+  }
+}
+
+/** 挑出最需要展示的 provider：等级最高的那个。 */
+function worstProvider(report: StatusReport): ProviderStatus | undefined {
+  let worst: ProviderStatus | undefined
+  for (const provider of report.providers) {
+    if (!worst || levelSeverity(provider.level) > levelSeverity(worst.level)) {
+      worst = provider
+    }
+  }
+  return worst
+}
 
 /** 面板里的一行：左边是标签，右边是值。 */
 function Row(props: { label: string; value: string; theme: ResolvedTheme; color?: ThemeColor }) {
@@ -76,20 +101,56 @@ function Row(props: { label: string; value: string; theme: ResolvedTheme; color?
   )
 }
 
-/** 面板正文：根据状态报告渲染各行。 */
+/** 单个 provider 的状态块。 */
+function ProviderBlock(props: { provider: ProviderStatus; theme: ResolvedTheme }) {
+  const color = () => levelColor(props.theme, props.provider.level)
+  const state = () => (props.provider.enabled ? "" : "（已关闭）")
+  const task = () => {
+    const provider = props.provider
+    if (provider.activeSessionID) return `正在跑（${provider.activeSessionID}）`
+    if (provider.lastSessionID) return `上一次是 ${provider.lastSessionID}`
+    return "没有正在跑的会话"
+  }
+  return (
+    <box flexDirection="column">
+      <Row
+        label="Provider"
+        value={`${props.provider.title} · ${props.provider.id}${state()}`}
+        color={color()}
+        theme={props.theme}
+      />
+      <Row label="状态" value={props.provider.summary} color={color()} theme={props.theme} />
+      <Row label="任务" value={task()} theme={props.theme} />
+      <Show when={props.provider.lastStopReason}>
+        {(reason: () => string) => (
+          <Row
+            label="上次停手"
+            value={reason()}
+            color={props.theme.text.feedback.warning.base}
+            theme={props.theme}
+          />
+        )}
+      </Show>
+      <Show when={props.provider.lastError}>
+        {(message: () => string) => (
+          <Row
+            label="错误"
+            value={message()}
+            color={props.theme.text.feedback.error.base}
+            theme={props.theme}
+          />
+        )}
+      </Show>
+    </box>
+  )
+}
+
+/** 面板正文：根据状态报告渲染全局状态与各 provider。 */
 function StatusBody(props: { status: StatusReport; theme: ResolvedTheme }) {
-  const theme = () => props.theme
   const enabledColor = () =>
-    props.status.enabled ? theme().text.feedback.success.base : theme().text.feedback.warning.base
-  const quotaColor = () => {
-    if (!props.status.quota) return theme().text.muted
-    return urgent(props.status) ? theme().text.feedback.warning.base : theme().text.base
-  }
-  const quotaText = () => {
-    const quota = props.status.quota
-    if (!quota) return "还没有数据"
-    return `还剩 ${formatDuration(quota.remainingMs)}（${percentText(quota.remainingPercent)}），窗口 ${formatClock(quota.windowEnd)} 结束`
-  }
+    props.status.enabled
+      ? props.theme.text.feedback.success.base
+      : props.theme.text.feedback.warning.base
   return (
     <box flexDirection="column" gap={1}>
       <box flexDirection="column">
@@ -104,43 +165,18 @@ function StatusBody(props: { status: StatusReport; theme: ResolvedTheme }) {
           value={props.status.monitoring ? "运行中" : "未运行"}
           theme={props.theme}
         />
-        <Row label="额度" value={quotaText()} color={quotaColor()} theme={props.theme} />
-        <Row
-          label="任务"
-          value={
-            props.status.activeSessionID
-              ? `正在跑（${props.status.activeSessionID}）`
-              : props.status.lastSessionID
-                ? `上一次是 ${props.status.lastSessionID}`
-                : "没有正在跑的会话"
-          }
-          theme={props.theme}
-        />
-        <Show when={props.status.lastStopReason}>
-          {(reason: () => string) => (
-            <Row
-              label="上次停手"
-              value={reason()}
-              color={props.theme.text.feedback.warning.base}
-              theme={props.theme}
-            />
-          )}
-        </Show>
-        <Row
-          label="阈值"
-          value={`还剩 ${props.status.triggerRemainingHours}h 时触发；还剩 ${props.status.stopRemainingMinutes}m 或 ${props.status.stopRemainingPercent}% 时停手`}
-          theme={props.theme}
-        />
-        <Row label="目录" value={props.status.directory} theme={props.theme} />
       </box>
-      <Show when={!props.status.apiKeyConfigured}>
-        <text fg={props.theme.text.feedback.warning.base}>
-          没有配置 API Key，查不到额度（/token-task help 查看用法）
-        </text>
+      <Show
+        when={props.status.providers.length > 0}
+        fallback={<text fg={props.theme.text.feedback.warning.base}>还没有配置 provider</text>}
+      >
+        <For each={props.status.providers}>
+          {(provider) => <ProviderBlock provider={provider} theme={props.theme} />}
+        </For>
       </Show>
       <Show when={props.status.lastError}>
         {(message: () => string) => (
-          <text fg={props.theme.text.feedback.error.base}>错误：{message()}</text>
+          <text fg={props.theme.text.feedback.error.base}>全局错误：{message()}</text>
         )}
       </Show>
     </box>
@@ -154,12 +190,17 @@ export function StatusPanel(props: {
   onClose: () => void
 }) {
   const { status, error } = createStatus(props.source, PANEL_POLL_MS)
-  const hints = ["/token-task enable", "/token-task disable", "/token-task run", "/token-task stop"]
+  const hints = [
+    "/token-task enable [provider]",
+    "/token-task disable [provider]",
+    "/token-task run [provider]",
+    "/token-task stop [provider]",
+  ]
   return (
     <box flexDirection="column" paddingLeft={2} paddingRight={2} paddingTop={1} gap={1}>
       <box flexDirection="row" justifyContent="space-between">
         <text fg={props.theme.text.base}>
-          <b>MiniMax 额度续跑</b>
+          <b>额度续跑</b>
         </text>
         <text fg={props.theme.text.muted} onMouseDown={props.onClose}>
           esc 关闭
@@ -188,22 +229,23 @@ export function StatusPanel(props: {
   )
 }
 
-/** 首页状态栏里的角标：一眼看到开关与额度剩余。 */
+/** 首页状态栏里的角标：一眼看到开关与各 provider 的概况。 */
 export function StatusBadge(props: { source: StatusSource; theme: ResolvedTheme }) {
   const { status } = createStatus(props.source, BADGE_POLL_MS)
   const text = () => {
     const report = status()
     if (!report) return "额度续跑"
     if (!report.enabled) return "额度续跑 关"
-    const quota = report.quota
-    if (!quota) return "额度续跑 开"
-    return `额度续跑 开 · 剩${formatDuration(quota.remainingMs)} ${percentText(quota.remainingPercent)}`
+    const provider = worstProvider(report)
+    if (!provider) return "额度续跑 开"
+    return `额度续跑 开 · ${provider.summary}`
   }
   const color = () => {
     const report = status()
     if (!report || !report.enabled) return props.theme.text.muted
-    if (urgent(report)) return props.theme.text.feedback.warning.base
-    return props.theme.text.feedback.success.base
+    const provider = worstProvider(report)
+    if (!provider) return props.theme.text.feedback.success.base
+    return levelColor(props.theme, provider.level)
   }
   return <text fg={color()}>{text()}</text>
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { fetchQuota, parseQuotaPayload } from "../src/minimax"
+import { fetchQuota, parseQuotaPayload } from "../src/providers/minimax/api"
 
 /** 构造一份正常的额度响应。 */
 function payload(overrides: Record<string, unknown> = {}): Record<string, unknown> {

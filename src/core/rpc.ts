@@ -5,8 +5,7 @@ import { runResultSchema, statusSchema } from "./status"
 /**
  * 插件对外的 RPC 契约。
  *
- * TUI 通过 `context.client.rpc(TokenToTask)` 调用服务端注册的同一份定义，
- * 服务端在 `setup` 里用 `ctx.rpc.register` 注册实现。
+ * TUI 通过 `context.client.rpc(TokenToTask)` 调用服务端注册的同一份定义。
  */
 export const TokenToTask = Rpc.define({
   id: "opencode-token-to-task",
@@ -16,19 +15,19 @@ export const TokenToTask = Rpc.define({
       input: z.object({}),
       output: statusSchema,
     },
-    /** 打开或关闭自动续跑。 */
+    /** 打开或关闭自动续跑；可只针对某个 provider。 */
     setEnabled: {
-      input: z.object({ enabled: z.boolean() }),
+      input: z.object({ enabled: z.boolean(), provider: z.string().min(1).optional() }),
       output: statusSchema,
     },
-    /** 立刻手动续跑一次，不看额度。 */
+    /** 立刻手动触发一次；可指定 provider。 */
     runNow: {
-      input: z.object({}),
+      input: z.object({ provider: z.string().min(1).optional() }),
       output: runResultSchema,
     },
-    /** 停掉正在跑的续跑任务。 */
+    /** 停掉正在跑的任务；可指定 provider。 */
     stop: {
-      input: z.object({}),
+      input: z.object({ provider: z.string().min(1).optional() }),
       output: runResultSchema,
     },
   },

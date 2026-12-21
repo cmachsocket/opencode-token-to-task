@@ -26,58 +26,34 @@ const responseSchema = z.object({
     .optional(),
 })
 
-/**
- * 一份额度快照。
- *
- * 时间统一用毫秒：窗口起止是绝对时间（epoch 毫秒），剩余量是相对毫秒。
- */
+/** 一份额度快照；时间统一用毫秒，窗口起止是绝对时间，剩余量是相对毫秒。 */
 export interface QuotaSnapshot {
-  /** 对应的额度条目名。 */
   modelName: string
-  /** 本轮限额窗口的开始时间（epoch 毫秒）。 */
   windowStart: number
-  /** 本轮限额窗口的结束时间（epoch 毫秒）。 */
   windowEnd: number
-  /** 距离本轮重置还有多少毫秒。 */
   remainingMs: number
-  /** 本轮额度还剩百分之多少；接口没给时为 null。 */
   remainingPercent: number | null
-  /** 本周限额窗口的结束时间（epoch 毫秒）。 */
   weeklyWindowEnd: number
-  /** 距离本周重置还有多少毫秒。 */
   weeklyRemainingMs: number
-  /** 本周额度还剩百分之多少；接口没给时为 null。 */
   weeklyRemainingPercent: number | null
-  /** 取到这份快照的时间（epoch 毫秒）。 */
   fetchedAt: number
 }
 
 /** 额度查询的参数。 */
 export interface FetchQuotaOptions {
-  /** MiniMax 开放平台的 API Key。 */
   apiKey: string
-  /** 额度查询接口的基地址。 */
   apiBaseUrl: string
-  /** 额度条目名。 */
   modelName: string
-  /** 超时时间（毫秒）。 */
   timeoutMs: number
-  /** 取当前时间用；测试里可以换成固定值。 */
   now?: () => number
-  /** 发起请求用的 fetch；测试里可以换成假实现。 */
   fetchImpl?: typeof fetch
 }
 
-/** 把可能是 undefined 的数字收敛成 0。 */
 function num(value: number | undefined): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0
 }
 
-/**
- * 把可能是 undefined 的数字收敛成 null。
- *
- * 百分比为 0 表示额度用尽，和"接口没给这个字段"是两回事，不能混在一起。
- */
+/** 百分比为 0 表示用尽，缺字段才是 null。 */
 function optionalNum(value: number | undefined): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null
 }
@@ -85,12 +61,7 @@ function optionalNum(value: number | undefined): number | null {
 /**
  * 解析额度查询的响应。
  *
- * 只取 `model_name` 对上的那一条；找不到就报错，避免拿别的模型的额度当总量。
- *
- * @param payload 接口返回的原始内容。
- * @param modelName 需要的额度条目名。
- * @param now 取当前时间用。
- * @returns 额度快照。
+ * 只取 `model_name` 对上的那一条；找不到就报错。
  */
 export function parseQuotaPayload(
   payload: unknown,
@@ -113,7 +84,6 @@ export function parseQuotaPayload(
   const at = now()
   const windowEnd = num(entry.end_time)
   const weeklyWindowEnd = num(entry.weekly_end_time)
-  // remains_time 是相对毫秒；接口没给时用窗口结束时间倒推。
   const remainingMs =
     typeof entry.remains_time === "number" && Number.isFinite(entry.remains_time)
       ? entry.remains_time
@@ -135,12 +105,7 @@ export function parseQuotaPayload(
   }
 }
 
-/**
- * 查询额度。
- *
- * @param options API Key、基地址、条目名、超时等。
- * @returns 额度快照。
- */
+/** 查询额度。 */
 export async function fetchQuota(options: FetchQuotaOptions): Promise<QuotaSnapshot> {
   const now = options.now ?? Date.now
   const request = options.fetchImpl ?? fetch

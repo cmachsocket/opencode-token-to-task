@@ -1,7 +1,13 @@
-import type { ModelRef } from "../src/config"
 import type { Logger } from "../src/logger"
-import type { JsonValue, StorageAdapter } from "../src/state"
-import type { SessionAdapter, SessionOutcome, SessionState, SessionSummary } from "../src/task"
+import type {
+  JsonValue,
+  ModelRef,
+  SessionAdapter,
+  SessionOutcome,
+  SessionState,
+  SessionSummary,
+  StorageAdapter,
+} from "../src/core/types"
 
 /** 记录日志的假日志器。 */
 export class FakeLogger implements Logger {

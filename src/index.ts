@@ -1,23 +1,20 @@
 import { readFile } from "node:fs/promises"
+import { dirname } from "node:path"
 import { Plugin } from "@opencode/plugin"
-import { resolveConfig } from "./config"
+import { resolveConfig } from "./core/config"
+import type { ProviderInput } from "./core/runtime"
+import { TokenTaskRuntime } from "./core/runtime"
+import { TokenToTask } from "./core/rpc"
+import type { SessionAdapter, StorageAdapter, JsonValue } from "./core/types"
 import { defaultConfigFile, defaultLogDir, PLUGIN_NAME } from "./home"
 import { closeLogger, createLogger, setLogLevel } from "./logger"
-import { fetchQuota } from "./minimax"
-import { TokenTaskMonitor } from "./monitor"
-import { TokenToTask } from "./rpc"
-import type { JsonValue, StorageAdapter } from "./state"
-import type { SessionAdapter } from "./task"
+import { createRegistry } from "./providers"
+import { migrateLegacyConfig } from "./providers/minimax/legacy"
 
 /**
  * 读配置文件。
  *
- * 文件不存在是正常情况（用户还没配）；文件坏了也只当没有配置，
- * 不能因为一个坏文件让插件起不来。
- *
- * @param path 配置文件路径。
- * @param logger 用于报告读文件失败。
- * @returns 文件里的原始内容；读不到时返回 undefined。
+ * 文件不存在是正常情况；文件坏了也只当没有配置，不能让插件起不来。
  */
 async function readConfigFile(
   path: string,
@@ -46,11 +43,7 @@ function instanceID(): string {
   return `${process.pid}-${Math.random().toString(36).slice(2, 8)}`
 }
 
-/**
- * 把会话时间字段转换成毫秒时间戳。
- *
- * 服务端返回的时间可能是毫秒数、日期对象、带 `epochMillis` 的结构或 ISO 字符串。
- */
+/** 把会话时间字段转换成毫秒时间戳。 */
 function timeMs(value: unknown): number | undefined {
   if (typeof value === "number" && Number.isFinite(value)) return value
   if (value instanceof Date) return value.getTime()
@@ -89,18 +82,10 @@ export default Plugin.define({
   id: PLUGIN_NAME,
   async setup(ctx) {
     const logger = createLogger(PLUGIN_NAME, { dir: defaultLogDir() })
-    const config = resolveConfig(
-      await readConfigFile(defaultConfigFile(), logger),
-      ctx.options,
-      logger,
-    )
+    const fileRaw = migrateLegacyConfig(await readConfigFile(defaultConfigFile(), logger), logger)
+    const optionsRaw = migrateLegacyConfig(ctx.options, logger)
+    const config = resolveConfig(fileRaw, optionsRaw, logger)
     setLogLevel(logger, config.logLevel)
-    logger.info("插件已加载", {
-      directory: config.directory || ctx.location.directory,
-      enabled: config.enabled,
-      triggerRemainingHours: config.triggerRemainingHours,
-      apiKeyConfigured: config.apiKey.trim().length > 0,
-    })
 
     const storage: StorageAdapter = {
       get: async (key) => (await ctx.storage.get(key)) as unknown as JsonValue | undefined,
@@ -148,37 +133,60 @@ export default Plugin.define({
       },
     }
 
-    const directory = config.directory || ctx.location.directory
-    const monitor = new TokenTaskMonitor({
+    const registry = createRegistry()
+    const configDir = dirname(defaultConfigFile())
+    const providers: ProviderInput[] = []
+    for (const entry of config.providers) {
+      try {
+        const definition = entry.module
+          ? await registry.loadModule(entry.module, configDir, logger)
+          : registry.get(entry.type)
+        if (!definition) {
+          logger.warn(`忽略 provider ${entry.id}：未知类型 ${entry.type}`)
+          continue
+        }
+        const resolvedOptions = definition.parseOptions(
+          entry.options,
+          logger,
+          `providers[${entry.id}].options`,
+        )
+        providers.push({ entry, definition, options: resolvedOptions })
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        logger.warn(`忽略 provider ${entry.id}：${message}`)
+      }
+    }
+
+    logger.info("插件已加载", {
+      directory: ctx.location.directory,
+      enabled: config.enabled,
+      providers: providers.map((input) => `${input.entry.id}(${input.entry.type})`),
+    })
+
+    const runtime = new TokenTaskRuntime({
       config,
-      directory,
+      directory: ctx.location.directory,
       logger,
       storage,
       sessions,
       owner: instanceID(),
-      fetchQuota: () =>
-        fetchQuota({
-          apiKey: config.apiKey,
-          apiBaseUrl: config.apiBaseUrl,
-          modelName: config.modelName,
-          timeoutMs: config.requestTimeoutMs,
-        }),
+      providers,
     })
-    await monitor.start()
+    await runtime.start()
 
     const registration = await ctx.rpc.register(TokenToTask, {
-      status: async () => monitor.status(),
+      status: async () => runtime.status(),
       setEnabled: async (input) => {
-        await monitor.setEnabled(input.enabled)
-        return monitor.status()
+        await runtime.setEnabled(input.enabled, input.provider)
+        return runtime.status()
       },
-      runNow: async () => monitor.runNow(),
-      stop: async () => monitor.stopNow(),
+      runNow: async (input) => runtime.runNow(input.provider),
+      stop: async (input) => runtime.stopTask(input.provider),
     })
 
     return async () => {
       await registration.dispose()
-      await monitor.stop()
+      await runtime.dispose()
       await closeLogger(logger)
     }
   },

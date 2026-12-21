@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { evaluateStop } from "../src/stop"
+import { evaluateStop } from "../src/providers/minimax/policy"
 
 describe("evaluateStop", () => {
   it("额度还充足时不停", () => {

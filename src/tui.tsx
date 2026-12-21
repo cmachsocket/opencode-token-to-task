@@ -1,19 +1,19 @@
 import { Plugin } from "@opencode/plugin/tui"
 import { Show } from "solid-js"
-import { parseCommand } from "./command"
+import { parseArgs } from "./command"
+import { TokenToTask } from "./core/rpc"
 import { PLUGIN_NAME } from "./home"
-import { TokenToTask } from "./rpc"
 import { formatStatus } from "./status-text"
 import { PANEL_NAME, StatusBadge, StatusPanel } from "./tui-status"
 
 /** 命令用法。 */
 const HELP = [
-  "/token-task            查看状态",
-  "/token-task panel      打开状态面板",
-  "/token-task enable     打开自动续跑",
-  "/token-task disable    关闭自动续跑（会停掉正在跑的任务）",
-  "/token-task run        立刻手动续跑一次",
-  "/token-task stop       停掉正在跑的续跑任务",
+  "/token-task                      查看状态",
+  "/token-task panel                打开状态面板",
+  "/token-task enable [provider]    打开自动续跑（可只开某个 provider）",
+  "/token-task disable [provider]   关闭自动续跑（会停掉对应任务）",
+  "/token-task run [provider]       立刻手动触发一次",
+  "/token-task stop [provider]      停掉正在跑的任务",
 ].join("\n")
 
 /** 提示条的种类。 */
@@ -28,7 +28,9 @@ export default Plugin.define({
     }
 
     const run = async (input?: string) => {
-      const command = parseCommand(input)
+      const args = parseArgs(input)
+      const command = (args[0] ?? "").toLowerCase()
+      const provider = args[1]?.trim() || undefined
       try {
         if (command === "" || command === "status") {
           const status = await rpc.status({})
@@ -42,22 +44,28 @@ export default Plugin.define({
           return
         }
         if (command === "enable" || command === "on") {
-          const status = await rpc.setEnabled({ enabled: true })
+          const status = await rpc.setEnabled({
+            enabled: true,
+            ...(provider ? { provider } : {}),
+          })
           toast(formatStatus(status), "success")
           return
         }
         if (command === "disable" || command === "off") {
-          const status = await rpc.setEnabled({ enabled: false })
+          const status = await rpc.setEnabled({
+            enabled: false,
+            ...(provider ? { provider } : {}),
+          })
           toast(formatStatus(status), "success")
           return
         }
         if (command === "run") {
-          const result = await rpc.runNow({})
+          const result = await rpc.runNow(provider ? { provider } : {})
           toast(result.message, result.ok ? "success" : "error")
           return
         }
         if (command === "stop") {
-          const result = await rpc.stop({})
+          const result = await rpc.stop(provider ? { provider } : {})
           toast(result.message, result.ok ? "success" : "warning")
           return
         }
@@ -76,7 +84,7 @@ export default Plugin.define({
       commands: [
         {
           id: "token-task",
-          title: "MiniMax 额度续跑",
+          title: "额度续跑",
           description: "查看额度续跑状态，开关自动续跑，手动续跑或停手",
           group: "Token Task",
           palette: true,

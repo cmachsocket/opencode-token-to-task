@@ -23,3 +23,13 @@ describe("parseCommand", () => {
     expect(parseCommand("run 别的参数")).toBe("run")
   })
 })
+
+import { parseArgs } from "../src/command"
+
+describe("parseArgs", () => {
+  it("解析子命令与 provider 参数", () => {
+    expect(parseArgs("/token-task enable minimax")).toEqual(["enable", "minimax"])
+    expect(parseArgs("token2task run account-a")).toEqual(["run", "account-a"])
+    expect(parseArgs("/token2task")).toEqual([])
+  })
+})
