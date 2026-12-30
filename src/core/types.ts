@@ -152,6 +152,14 @@ export interface SessionState {
   outcome?: SessionOutcome
 }
 
+/** OpenCode 宿主里一个 provider 的已解析配置摘要（可能含密钥，不能写日志或状态）。 */
+export interface HostProviderInfo {
+  id: string
+  name: string
+  activation?: string
+  settings?: Record<string, unknown>
+}
+
 /** opencode 会话能力的最小接口。 */
 export interface SessionAdapter {
   create(input: {

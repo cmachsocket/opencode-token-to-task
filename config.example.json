@@ -26,6 +26,23 @@
         "stopRemainingPercent": 0,
         "requestTimeoutMs": 15000
       }
+    },
+    {
+      "type": "opencode-go",
+      "id": "opencode-go",
+      "enabled": false,
+      "task": {
+        "directory": "/home/cmach_socket/projects/research",
+        "prompt": "继续完成当前研究任务，把结论写回对应目录。",
+        "title": "研究任务续跑"
+      },
+      "options": {
+        "apiBaseUrl": "https://opencode.ai/inference/go",
+        "intervalSeconds": 60,
+        "triggerLeadMinutes": 0,
+        "stopRemainingPercent": 0,
+        "requestTimeoutMs": 15000
+      }
     }
   ]
 }

@@ -2,7 +2,10 @@
 
 可扩展的额度监控与续跑插件。核心只负责通用能力（选主锁、调度、任务会话控制、状态、RPC、TUI），具体 provider 是一个独立脚本模块，自己决定触发时机（阈值、轮询、窗口）和触发机制（开会话、停任务、续开等）。
 
-内置的 MiniMax provider 保留原有行为：5 小时限额还剩 `triggerRemainingHours` 时在指定目录自动续跑任务，任务提前结束会接着开下一个；额度快用完时停掉正在跑的任务，避免和切换模型的插件抢额度。
+内置 provider：
+
+- MiniMax 保留原有行为：5 小时限额还剩 `triggerRemainingHours` 时在指定目录自动续跑任务，任务提前结束会接着开下一个；额度快用完时停掉正在跑的任务，避免和切换模型的插件抢额度。
+- OpenCode Go 关注月额度：结合 5 小时限额（月额度的 1/5）和周限额（1/2）预测到月重置前还能花多少，提前发现月额度花不完时自动续跑，三档额度用尽时停手。
 
 功能可以在 TUI 里一条命令开关，也可按 provider 单独开关。
 
@@ -90,6 +93,21 @@ MiniMax provider 的 `options`：
 
 旧版扁平配置（顶层直接写 `apiKey`、`directory`、`triggerRemainingHours` 等）会自动迁移为一个 `minimax` provider，原有行为不变。
 
+OpenCode Go provider（`type: "opencode-go"`）的 `options`：
+
+| 键                     | 默认值                             | 说明                                                                       |
+| ---------------------- | ---------------------------------- | -------------------------------------------------------------------------- |
+| `apiKey`               | `""`                               | 可选的显式 API Key；留空时自动跟随 OpenCode 里 OpenCode Go provider 的密钥 |
+| `apiBaseUrl`           | `https://opencode.ai/inference/go` | 用量查询基地址                                                             |
+| `intervalSeconds`      | `60`                               | 轮询间隔（秒）                                                             |
+| `triggerLeadMinutes`   | `0`                                | 预测可花额度时把起点往后推的分钟数，给任务启动留余量                       |
+| `stopRemainingPercent` | `0`                                | 月额度剩余百分比低于该值时停手                                             |
+| `requestTimeoutMs`     | `15000`                            | 用量查询超时（毫秒）                                                       |
+
+`apiKey` 留空时，provider 会从 OpenCode 已加载的 provider 配置中查找 `baseURL` 指向 `/zen/go`（或名称为 OpenCode Go）的 provider，并复用其密钥；每次查询都会重新读取，OpenCode 里换密钥后自动生效。
+
+`opencode-go` 会模拟从当前时刻到月额度重置前的 5 小时滚动窗口和周限额，计算最多还能花掉多少月额度；如果小于月额度剩余量，说明不续跑会花不完，就开任务。5 小时、周或月额度用尽时停手；手动停手后，额度状态变化（任一档重置）前不会再次自动触发。
+
 ## TUI 命令
 
 ```
@@ -117,8 +135,8 @@ TUI 界面（`./tui` 导出的 Solid JSX 组件，使用 OpenTUI 渲染，依赖
 import { defineProvider } from "@cmach_socket/opencode-token-to-task/provider"
 
 export default defineProvider<{ everyMinutes: number }>({
-  id: "clock",
-  title: "定时任务",
+  id: "example",
+  title: "示例 provider",
   optionsSchema, // zod schema，带默认值
   create(ctx) {
     let last = 0
@@ -138,8 +156,8 @@ export default defineProvider<{ everyMinutes: number }>({
 
 - 插件在每个项目里都会被加载，所以用一把机器级文件锁选主：同一时刻只有一个实例运行所有 provider。
 - 核心按基础 tick（3 秒）调度到期的 provider，由 provider 自己决定轮询节奏、触发阈值与去重键；核心不包含任何 MiniMax 字段。
-- MiniMax provider：额度降到 `triggerRemainingHours` 以内时，在 `task.directory` 里新建会话并发提示词，按额度窗口去重；任务提前结束后，额度仍够就再开下一个。
-- 额度降到 `stopRemainingMinutes` / `stopRemainingPercent` 以内时中断正在跑的会话；额度百分比为 0 表示额度用尽。
+- MiniMax provider：额度降到 `triggerRemainingHours` 以内时，在 `task.directory` 里新建会话并发提示词，按额度窗口去重；任务提前结束后额度仍够就再开下一个；额度降到 `stopRemainingMinutes` / `stopRemainingPercent` 以内时中断正在跑的会话。
+- OpenCode Go provider：按三档额度预测月额度是否会花不完，有剩余风险时在 `task.directory` 里续跑；任务提前结束后若仍会花不完就接着开下一个；任一档用尽时停手。
 - 关掉开关同样会中断正在跑的会话。插件热重载不会打断任务。
 
 ## 日志

@@ -25,6 +25,12 @@ src/
     lock.ts / logger.ts / home.ts / format.ts / async.ts
   providers/
     index.ts                   # 内置 provider 注册表
+    opencode-go/
+      index.ts                 # defineProvider 入口
+      options.ts               # zod 选项 schema 与默认值
+      api.ts                   # 三档用量 API 拉取解析
+      credentials.ts           # 复用 OpenCode 宿主里 OpenCode Go 的密钥
+      policy.ts                # 可花额度预测与触发/停止判定
     minimax/
       index.ts                 # defineProvider 入口
       options.ts               # zod 选项 schema 与默认值
@@ -62,6 +68,7 @@ export interface ProviderContext<TOptions> {
   tasks: TaskController
   now(): number
   signal: AbortSignal
+  listHostProviders(): Promise<HostProviderInfo[]> // 宿主已解析的 provider 配置（含密钥）
   setStatus(view: ProviderStatusView): void
 }
 

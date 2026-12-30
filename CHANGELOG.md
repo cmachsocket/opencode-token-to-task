@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.0] - 2026-12-31
+
+- 新增内置 `opencode-go` provider：轮询 OpenCode Go 的 5 小时、周、月三档用量，预测到月重置前的可花额度，月额度花不完时自动续跑、任一一档用尽时停手。
+- `opencode-go` 支持自动跟随 OpenCode 里 OpenCode Go provider 的密钥，无需在插件配置里重复填写 API Key。
+
 ## [0.3.0] - 2026-12-21
 
 - 重构为 provider 无关架构：核心（锁/调度/任务控制/状态/RPC/TUI）与 provider 模块解耦，触发时机与触发机制下放到 provider。

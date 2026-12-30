@@ -43,6 +43,11 @@ function instanceID(): string {
   return `${process.pid}-${Math.random().toString(36).slice(2, 8)}`
 }
 
+/** 把异常转成可读消息。 */
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
+
 /** 把会话时间字段转换成毫秒时间戳。 */
 function timeMs(value: unknown): number | undefined {
   if (typeof value === "number" && Number.isFinite(value)) return value
@@ -171,6 +176,22 @@ export default Plugin.define({
       sessions,
       owner: instanceID(),
       providers,
+      listHostProviders: async () => {
+        try {
+          const result = await ctx.provider.list()
+          return result.data.map((provider) => ({
+            id: provider.id,
+            name: provider.name,
+            activation: provider.activation,
+            ...(provider.settings
+              ? { settings: provider.settings as Record<string, unknown> }
+              : {}),
+          }))
+        } catch (error) {
+          logger.warn("读取 OpenCode provider 配置失败", { error: errorMessage(error) })
+          return []
+        }
+      },
     })
     await runtime.start()
 

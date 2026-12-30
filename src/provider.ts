@@ -11,6 +11,7 @@ export type {
 } from "./core/provider"
 export type {
   ActiveTask,
+  HostProviderInfo,
   JsonValue,
   ModelRef,
   ProviderLevel,

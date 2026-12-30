@@ -19,7 +19,13 @@ import {
   writeSharedStatus,
 } from "./storage"
 import { SessionTaskController } from "./tasks"
-import type { ProviderStatusView, SessionAdapter, StorageAdapter, TaskSpec } from "./types"
+import type {
+  HostProviderInfo,
+  ProviderStatusView,
+  SessionAdapter,
+  StorageAdapter,
+  TaskSpec,
+} from "./types"
 
 /** 核心调度一个 provider 需要的输入。 */
 export interface ProviderInput {
@@ -43,6 +49,7 @@ export interface RuntimeOptions {
   lockPath?: string
   tickMs?: number
   now?: () => number
+  listHostProviders?: () => Promise<HostProviderInfo[]>
 }
 
 /** 单个 provider 的运行期包装。 */
@@ -136,6 +143,7 @@ export class TokenTaskRuntime {
       tasks,
       now: this.now,
       signal: controller.signal,
+      listHostProviders: this.options.listHostProviders ?? (async () => []),
       setStatus: (view) => {
         initialStatus = view
         if (runtime) runtime.lastStatusView = view

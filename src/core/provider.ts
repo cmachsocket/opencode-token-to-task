@@ -2,6 +2,7 @@ import type { z } from "zod"
 import type { Logger } from "../logger"
 import type {
   ActiveTask,
+  HostProviderInfo,
   JsonValue,
   ProviderStatusView,
   RunResult,
@@ -65,6 +66,8 @@ export interface ProviderContext<TOptions = unknown> {
   tasks: TaskController
   now(): number
   signal: AbortSignal
+  /** 读取 OpenCode 宿主里已解析的 provider 配置（含密钥，不要写日志）。 */
+  listHostProviders(): Promise<HostProviderInfo[]>
   /** 更新本实例的状态视图。 */
   setStatus(view: ProviderStatusView): void
 }
